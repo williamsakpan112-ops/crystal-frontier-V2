@@ -1,13 +1,14 @@
 {
   "name": "crystal-frontier",
-  "version": "1.0.0-rc1",
+  "version": "1.0.0-rc2",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/board.test.js && node tests/matching.test.js && node tests/specials.test.js && node tests/objectives_obstacles.test.js && node tests/progression.test.js && node tests/worlds.test.js && node tests/ui_systems.test.js && node tests/rewards.test.js && node tests/audiovisual.test.js && node tests/save_and_perf.test.js && node tests/audit_fixes.test.js"
+    "test": "node tests/audit_fixes.test.js",
+    "test:all": "node tests/board.test.js && node tests/matching.test.js && node tests/specials.test.js && node tests/objectives_obstacles.test.js && node tests/progression.test.js && node tests/worlds.test.js && node tests/ui_systems.test.js && node tests/rewards.test.js && node tests/audiovisual.test.js && node tests/save_and_perf.test.js && node tests/audit_fixes.test.js"
   },
   "dependencies": {
     "phaser": "^3.85.2"
