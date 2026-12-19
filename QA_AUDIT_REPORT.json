@@ -1,0 +1,222 @@
+{
+  "phase": "Independent Senior QA Audit & Bug-Fix Pass",
+  "honestyNotice": "No shell, Node.js runtime, or browser automation tool is available in this environment. All findings and fixes below come from a comprehensive static code audit of every module, state transition, layout coordinate, and test suite. Runtime execution of `npm test`, `npm run build`, and mobile/desktop browser verification must be run locally by the developer.",
+  "issuesIdentifiedAndFixed": [
+    {
+      "id": "BUG-01",
+      "severity": "Critical",
+      "area": "Board Shuffle / Obstacles / World Mechanics",
+      "location": "src/systems/BoardManager.js (shuffleBoard)",
+      "description": "If 100 random shuffle attempts failed on a heavily obstructed board, shuffleBoard() fell back to this.generateBoard(), which wiped out corrupted tile layers, stones, spirits, ice, locks, vines, waterCurrents, and portals.",
+      "fixApplied": "Updated shuffleBoard() fallback to re-roll only movable crystal positions in place and inject a valid adjacent swap pair when possible, preserving all obstacles, spirits, tile layers, currents, and portals."
+    },
+    {
+      "id": "BUG-02",
+      "severity": "High",
+      "area": "Gameplay / Boosters / Special Crystals / Objectives",
+      "location": "src/scenes/GameScene.js (handleBoosterBoardTap & resolvePostManualRemoval)",
+      "description": "Using the Crystal Swap booster on two special crystals or a Prism Core ignored special combinations, and swapping a Spirit onto the bottom row did not trigger spirit rescue. Additionally, resolvePostManualRemoval() (Hammer & Energy Pulse) skipped dead-board detection and timed-out defeat checks.",
+      "fixApplied": "Updated crystalSwap in GameScene to classify special swaps via SpecialPieceManager and run resolveSpiritExitsAndGravity(); updated resolvePostManualRemoval() to verify board integrity, shuffle dead boards, and evaluate timerExpiredPending / isFailed()."
+    },
+    {
+      "id": "BUG-03",
+      "severity": "Medium",
+      "area": "State Machine / World Mechanics",
+      "location": "src/scenes/GameScene.js (resolveTurnLoop)",
+      "description": "After World 4/5 board shifts created a match, GameScene executed five unnecessary empty FSM transitions (MATCHING -> CLEARING -> FALLING -> REFILLING -> CASCADING) before calling runCascadePhase([]), and snapped shifted crystals instantaneously instead of animating them.",
+      "fixApplied": "Removed the redundant dummy FSM transitions and added animateWorldShifts() to smoothly tween water-current slides and portal swaps."
+    },
+    {
+      "id": "BUG-04",
+      "severity": "Medium",
+      "area": "UI Layout / Multi-Objective Readability",
+      "location": "src/ui/HUD.js",
+      "description": "Expert levels with 3-4 objectives (Levels 15, 18, 19, 20, 40) could overflow the horizontal bounds of the top HUD panel without wordWrap.",
+      "fixApplied": "Added wordWrap widths to objectivesText (460px) and statusText (640px)."
+    },
+    {
+      "id": "BUG-05",
+      "severity": "Low",
+      "area": "Audio / Browser Autoplay Unlocking",
+      "location": "src/systems/SoundManager.js",
+      "description": "If playButtonClick() unlocked audio before the DOM pointerdown listener ran, pendingMusicWorldId was not immediately flushed inside markUserGestureUnlocked().",
+      "fixApplied": "Flushed pendingMusicWorldId directly inside markUserGestureUnlocked() and verified SoundManager reset."
+    },
+    {
+      "id": "BUG-06",
+      "severity": "Low",
+      "area": "Transitions / UI Polish / Memory Cleanup",
+      "location": "src/ui/SceneTransition.js, src/ui/UITheme.js, src/scenes/GameScene.js",
+      "description": "SceneTransition did not reset _isTransitioning in fadeIn(); UITheme hover tweens could compete on rapid pointer sweeps; GameScene cleanupScene() did not destroy this.boardMask.",
+      "fixApplied": "Reset _isTransitioning in SceneTransition.fadeIn(), killed prior button scale tweens before hover animations in UITheme, and destroyed this.boardMask in GameScene.cleanupScene()."
+    }
+  ],
+  "qaReport": [
+    {
+      "id": 1,
+      "testName": "Board generation",
+      "expectedResult": "8x8 grid with 6 distinct crystal types, unique IDs, 0 initial matches, and >=1 valid move.",
+      "actualResult": "Static audit confirmed BoardManager.generateBoard() enforces 8x8 bounds, avoids 3-in-a-row runs during generation, verifies 0 matches and >=1 valid move, and has a guaranteed fallback.",
+      "status": "NOT_RUN_AT_RUNTIME (Static Audit Verified)",
+      "fixApplied": "None needed for initial generation; fixed shuffleBoard() fallback (BUG-01) so world/obstacle state is preserved."
+    },
+    {
+      "id": 2,
+      "testName": "Match detection",
+      "expectedResult": "Detects 3+ horizontal/vertical runs, merges overlapping L/T/cross matches without double-counting, excludes stones/spirits/vines.",
+      "actualResult": "Static audit confirmed MatchDetector uses BFS component merging and positionMap deduplication, plus ObstacleManager.isMatchable() filtering.",
+      "status": "NOT_RUN_AT_RUNTIME (Static Audit Verified)",
+      "fixApplied": "None needed."
+    },
+    {
+      "id": 3,
+      "testName": "Swap validation",
+      "expectedResult": "Adjacency check, locked/iced/vined/stone rejection, automatic reversal with 0 move cost on non-matching swaps, 1 move consumed on valid swaps.",
+      "actualResult": "Static audit confirmed SwapManager enforces adjacency, ObstacleManager.isSwappable(), move guard, and automatic board reversal; Crystal Swap booster missed special-swap & spirit rescue checks.",
+      "status": "FIXED DURING AUDIT (Requires Local Runtime Run)",
+      "fixApplied": "Updated GameScene crystalSwap booster flow (BUG-02) to handle special combinations and spirit exits."
+    },
+    {
+      "id": 4,
+      "testName": "Gravity",
+      "expectedResult": "Crystals & spirits fall into cleared slots respecting stone/ice/lock/vine blockers without losing crystal IDs.",
+      "actualResult": "Static audit confirmed GravityManager.applyGravity() preserves IDs/coordinates and respects ObstacleManager.blocksGravity().",
+      "status": "NOT_RUN_AT_RUNTIME (Static Audit Verified)",
+      "fixApplied": "None needed."
+    },
+    {
+      "id": 5,
+      "testName": "Cascades",
+      "expectedResult": "Refills empty cells, detects automatic cascades until stable, caps runaway loops via MAX_CASCADE_DEPTH, maintains FSM lock.",
+      "actualResult": "Static audit caught redundant FSM transitions after World 4/5 board shifts and non-animated shift snapping.",
+      "status": "FIXED DURING AUDIT (Requires Local Runtime Run)",
+      "fixApplied": "Removed dummy FSM transitions and added animateWorldShifts() in GameScene (BUG-03)."
+    },
+    {
+      "id": 6,
+      "testName": "Special crystals",
+      "expectedResult": "Energy Beam (4H), Vertical Surge (4V), Prism Core (5), Nova Bomb (L/T) spawn and activate accurately without duplicate triggering.",
+      "actualResult": "Static audit confirmed SpecialPieceManager shape precedence, spawn protection, and activatedIds Set deduplication.",
+      "status": "NOT_RUN_AT_RUNTIME (Static Audit Verified)",
+      "fixApplied": "None needed."
+    },
+    {
+      "id": 7,
+      "testName": "Special combinations",
+      "expectedResult": "Beam+Beam (row+col), Nova+Nova (5x5), Prism+Beam (all of colour -> beams), Prism+Nova (all of colour -> bombs).",
+      "actualResult": "Static audit confirmed symmetric classification and queued execution in SpecialPieceManager; Crystal Swap booster lacked special-combo hook.",
+      "status": "FIXED DURING AUDIT (Requires Local Runtime Run)",
+      "fixApplied": "Connected Crystal Swap booster to SpecialPieceManager.classifySpecialSwap() (BUG-02)."
+    },
+    {
+      "id": 8,
+      "testName": "Obstacles",
+      "expectedResult": "Multi-layer Ice, Stone, Lock, Corrupted tiles, and Vines enforce distinct durability and special crystal interactions.",
+      "actualResult": "Static audit confirmed distinct ObstacleManager rules and special blast damage; BoardManager.shuffleBoard() fallback risked wiping obstacles.",
+      "status": "FIXED DURING AUDIT (Requires Local Runtime Run)",
+      "fixApplied": "Fixed shuffleBoard() fallback (BUG-01) so obstacles and tile layers survive shuffles."
+    },
+    {
+      "id": 9,
+      "testName": "Objectives",
+      "expectedResult": "Collect, Clear Corrupted, Rescue Spirits, Target Score, Move Limit, and Timed Challenge update immediately and support multiple goals.",
+      "actualResult": "Static audit confirmed ObjectiveManager updates per step; HUD objectivesText lacked wordWrap for 4-objective levels, and Hammer/Pulse path skipped dead-board/timeout checks.",
+      "status": "FIXED DURING AUDIT (Requires Local Runtime Run)",
+      "fixApplied": "Added wordWrap in HUD.js (BUG-04) and dead-board/timeout checks in GameScene.resolvePostManualRemoval() (BUG-02)."
+    },
+    {
+      "id": 10,
+      "testName": "Scoring",
+      "expectedResult": "Base points, cascade multiplier, special bonuses, obstacle/rescue points, unused-move bonus, and 3-star thresholds.",
+      "actualResult": "Static audit confirmed ScoreManager formulas, breakdown tracking, and threshold evaluation.",
+      "status": "NOT_RUN_AT_RUNTIME (Static Audit Verified)",
+      "fixApplied": "None needed."
+    },
+    {
+      "id": 11,
+      "testName": "Level completion",
+      "expectedResult": "Transitions cleanly to VICTORY and ResultScene with star rating, score, and rewards once all objectives complete.",
+      "actualResult": "Static audit confirmed handleVictory() triggers after cascade/objective checks.",
+      "status": "NOT_RUN_AT_RUNTIME (Static Audit Verified)",
+      "fixApplied": "None needed."
+    },
+    {
+      "id": 12,
+      "testName": "Defeat conditions",
+      "expectedResult": "Triggers DEFEAT when moves reach 0 or timer hits 0:00 with incomplete objectives, without unlocking next level.",
+      "actualResult": "Static audit confirmed handleDefeat() for normal turns; fixed missing timeout check after Hammer/Energy Pulse booster turns.",
+      "status": "FIXED DURING AUDIT (Requires Local Runtime Run)",
+      "fixApplied": "Added timerExpiredPending & isFailed() check in resolvePostManualRemoval() (BUG-02)."
+    },
+    {
+      "id": 13,
+      "testName": "Progression",
+      "expectedResult": "Unlocks sequential levels and 5 kingdoms on completion, preserves bestScore/bestStars on replay, tracks restoration stages.",
+      "actualResult": "Static audit confirmed ProgressionManager & WorldManager unlock logic, replay max-value preservation, and 40 level configs.",
+      "status": "NOT_RUN_AT_RUNTIME (Static Audit Verified)",
+      "fixApplied": "None needed."
+    },
+    {
+      "id": 14,
+      "testName": "Rewards",
+      "expectedResult": "Configurable Coins, Fragments, Cosmetics, Decorations, Restoration/3-Star milestones, Achievements, Daily & Weekly events with no duplicates.",
+      "actualResult": "Static audit confirmed idempotent claim sets and config-driven tables in src/data/rewards.js and src/data/achievements.js.",
+      "status": "NOT_RUN_AT_RUNTIME (Static Audit Verified)",
+      "fixApplied": "None needed."
+    },
+    {
+      "id": 15,
+      "testName": "Save system",
+      "expectedResult": "LocalStorage persistence under crystalFrontierSave, v1->v3 migration, corruption backup/recovery, clamping/sanitization.",
+      "actualResult": "Static audit confirmed SaveManager.migrate(), sanitize(), backupCorruptRaw(), and CloudSyncAdapter interface.",
+      "status": "NOT_RUN_AT_RUNTIME (Static Audit Verified)",
+      "fixApplied": "None needed."
+    },
+    {
+      "id": 16,
+      "testName": "Touch controls",
+      "expectedResult": "Tap-to-select and touch-swipe swaps on mobile browsers with touch-action: none preventing page scroll.",
+      "actualResult": "Static audit confirmed pointerdown/pointermove/pointerup swipe threshold and CSS touch-action: none.",
+      "status": "NOT_RUN_AT_RUNTIME (Requires Real Android Browser Test)",
+      "fixApplied": "None needed."
+    },
+    {
+      "id": 17,
+      "testName": "Mouse controls",
+      "expectedResult": "Click-to-select, hover highlights, and drag-to-swap on desktop browsers.",
+      "actualResult": "Static audit confirmed mouse hover/click/drag handlers and UITheme hover tweens; fixed competing hover tweens.",
+      "status": "FIXED DURING AUDIT (Requires Desktop Browser Test)",
+      "fixApplied": "Added killTweensOf(btn) before hover animations in UITheme.js (BUG-06)."
+    },
+    {
+      "id": 18,
+      "testName": "Responsive layouts",
+      "expectedResult": "Portrait 720x1280 logical canvas scales cleanly via Phaser.Scale.FIT + CENTER_BOTH across mobile and desktop without clipping.",
+      "actualResult": "Static audit verified coordinates across all 9 scenes and caught missing wordWrap on HUD multi-objective text.",
+      "status": "FIXED DURING AUDIT (Requires Multi-Viewport Browser Test)",
+      "fixApplied": "Added wordWrap to HUD objectivesText and statusText (BUG-04)."
+    },
+    {
+      "id": 19,
+      "testName": "Audio",
+      "expectedResult": "Independent SFX and Music toggles, browser gesture unlock safety, complete SFX and 5 world music tracks.",
+      "actualResult": "Static audit confirmed Web Audio synthesis & gesture gating; fixed pendingMusicWorldId flush inside markUserGestureUnlocked().",
+      "status": "FIXED DURING AUDIT (Requires Live Browser Audio Test)",
+      "fixApplied": "Flushed pendingMusicWorldId inside SoundManager.markUserGestureUnlocked() (BUG-05)."
+    },
+    {
+      "id": 20,
+      "testName": "Performance",
+      "expectedResult": "Object pooling (CrystalPool & EffectPool), DPR capping, adaptive particle budgets, and clean scene shutdown without memory leaks.",
+      "actualResult": "Static audit confirmed pools and DPR capping; caught un-destroyed boardMask in GameScene.cleanupScene().",
+      "status": "FIXED DURING AUDIT (Requires DevTools / Android Profiling)",
+      "fixApplied": "Added this.boardMask.destroy() in GameScene.cleanupScene() (BUG-06)."
+    }
+  ],
+  "localExecutionCommands": [
+    "npm install",
+    "npm test",
+    "npm run build",
+    "npm run dev -- --host"
+  ]
+}
